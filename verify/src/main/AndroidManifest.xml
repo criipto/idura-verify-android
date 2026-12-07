@@ -6,6 +6,9 @@
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
         </intent>
+        <intent>
+            <action android:name="com.motorola.intent.action.EXECUTE_PHISHING_DETECTION" />
+        </intent>
     </queries>
     <application>
         <!-- We re-export the RedirectUriReceiverActivity class from appauth, so SDK consumers can override intent filters. So we remove the intent filters added by appauth. -->
