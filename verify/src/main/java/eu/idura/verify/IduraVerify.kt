@@ -68,6 +68,8 @@ internal const val TAG = "IduraVerify"
 internal const val APPSWITCH_QUERY_PARAM = "idura_android_sdk_appswitch"
 
 private const val BRAVE = "com.brave.browser"
+private const val MOTO_PHISHING_DETECTION_ACTION =
+  "com.motorola.intent.action.EXECUTE_PHISHING_DETECTION"
 
 private enum class TabType {
   CustomTab(),
@@ -249,6 +251,7 @@ class IduraVerify private constructor(
 
   private var foundASuitableBrowser = false
   private var browserNeedsContinueButton = false
+  private var hasMotoPhishingDetection = false
 
   // Must be initialized before the init block: register() below replays a result queued while the
   // process was dead synchronously, and the result handlers resume this slot. With no login in
@@ -356,6 +359,11 @@ class IduraVerify private constructor(
   }
 
   override fun onCreate(owner: LifecycleOwner) {
+    hasMotoPhishingDetection =
+      activity.packageManager
+        .queryIntentActivities(Intent(MOTO_PHISHING_DETECTION_ACTION), 0)
+        .isNotEmpty()
+
     tabType =
       // The customTab/authTab flavors pin the tab type so tests can exercise each
       // path deterministically. The published artifact is the automaticTabSelection
@@ -369,6 +377,12 @@ class IduraVerify private constructor(
           "AUTH_TAB" -> TabType.AuthTab
           else -> throw Error("Unsupported tab type override, ${BuildConfig.TAB_TYPE}")
         }
+      } else if (hasMotoPhishingDetection) {
+        // Moto Secure's phishing protection intercepts the Auth Tab launch and relaunches it in a
+        // way that makes Chrome open an ordinary tab, so the login always ends as a cancellation.
+        // Custom Tabs survive the interception. Whether the protection is switched on is not
+        // readable, so its presence decides.
+        TabType.CustomTab
       } else if (CustomTabsClient.isAuthTabSupported(
           activity,
           Browsers.Chrome.PACKAGE_NAME,
@@ -978,6 +992,7 @@ class IduraVerify private constructor(
       .spanBuilder("launch browser")
       .setAttribute("browser", browserDescription ?: "unknown")
       .setAttribute("browser.needs_continue_button", browserNeedsContinueButton)
+      .setAttribute("android.moto_phishing_detection", hasMotoPhishingDetection)
       .setAttribute("android.package_name", activity.packageName)
       .setAttribute(
         AttributeKey.stringArrayKey("android.signing_certificate_fingerprints"),
